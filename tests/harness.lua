@@ -263,6 +263,7 @@ end
 
 UIFont = { Small = 0 }
 UIManager = { getMoodleUI = function() return nil end }
+function getPlayerContextMenu() return nil end
 ISInventoryPage = {}
 ISInventoryPaneContextMenu = { transferIfNeeded = function() end }
 
@@ -411,15 +412,15 @@ function newCharacter()
             getItemByIndex = function(_, i) return worn[i + 1] end,
         }
     end
-    function chr:getInventory()
-        local items = self.items
-        return {
-            getItems = function() return javaList(items) end,
-            contains = function(_, item) return indexOf(items, item) ~= nil end,
-        }
-    end
+    local items = chr.items
+    local inventory = {
+        getItems = function() return javaList(items) end,
+        contains = function(_, item) return indexOf(items, item) ~= nil end,
+    }
+    function chr:getInventory() return inventory end
     function chr:addItem(item)
         table.insert(self.items, item)
+        function item:getContainer() return inventory end
         return item
     end
     function chr:wear(item)
