@@ -21,13 +21,13 @@ local function crowbar(chr) return chr:addItem(newItem("BigBlade", { name = "Cro
 
 print("ATWOB hotbar")
 
-test("a new character has Back and Back 2 on keys 1 and 2", function()
+test("a new character has Back and Back Extra on keys 1 and 2", function()
     local chr, hotbar = newPlayer()
     eq(slotTypes(hotbar), "Back,ATWOB_Back2", "slots")
     eq(table.concat(chr.modData.hotbar, ","), "Back,ATWOB_Back2", "saved slots")
 end)
 
-test("Back 2 takes every item Back takes", function()
+test("Back Extra takes every item Back takes", function()
     local back
     for _, def in ipairs(ISHotbarAttachDefinition) do
         if def.type == "Back" then back = def end
@@ -63,14 +63,14 @@ test("two rifles go on the back together", function()
     checkModel(hotbar)
 end)
 
-test("Back 2 does not take belt items", function()
+test("Back Extra does not take belt items", function()
     local chr, hotbar = newPlayer()
     local hammer = chr:addItem(newItem("Hammer"))
     truthy(not hotbar:canBeAttached(hotbar.availableSlot[BACK2], hammer), "hammer")
     truthy(hotbar:canBeAttached(hotbar.availableSlot[BACK2], shotgun(chr)), "shotgun")
 end)
 
-test("Back 2 stays when worn items add and remove slots", function()
+test("Back Extra stays when worn items add and remove slots", function()
     local chr, hotbar = newPlayer()
     local belt = newBelt()
     local shotgunItem = shotgun(chr)
@@ -84,7 +84,7 @@ test("Back 2 stays when worn items add and remove slots", function()
     chr:takeOff(belt)
     clothingUpdated(hotbar)
     eq(slotTypes(hotbar), "Back,ATWOB_Back2", "without the belt")
-    eq(hotbar.attachedItems[BACK2], shotgunItem, "shotgun still on Back 2")
+    eq(hotbar.attachedItems[BACK2], shotgunItem, "shotgun still on Back Extra")
     eq(hammer:getAttachedSlot(), -1, "hammer off the hotbar")
     checkModel(hotbar)
 end)
@@ -107,7 +107,7 @@ test("with a bag on, both back items go beside it, and come back when it is off"
     checkModel(hotbar)
 end)
 
-test("a guitar comes off Back 2 when a bag goes on, like off Back", function()
+test("a guitar comes off Back Extra when a bag goes on, like off Back", function()
     local chr, hotbar = newPlayer()
     local guitar = chr:addItem(newItem("Guitar"))
     attach(hotbar, guitar, BACK2)
@@ -132,12 +132,12 @@ test("attaching with the animation puts the item on the mirrored bag location", 
     eq(action.Type, "ISAttachItemHotbar", "queued action")
     eq(action.slot, "ATWOB Rifle On Back with Bag", "action location")
     action:perform()
-    eq(hotbar.attachedItems[BACK2], second, "on Back 2")
+    eq(hotbar.attachedItems[BACK2], second, "on Back Extra")
     eq(second:getAttachedToModel(), "ATWOB Rifle On Back with Bag", "location")
     checkModel(hotbar)
 end)
 
-test("a save from before the mod gets Back 2 as key 2, and its items keep their slots", function()
+test("a save from before the mod gets Back Extra as key 2, and its items keep their slots", function()
     local chr = newCharacter()
     chr.modData.hotbar = { "Back", "SmallBeltLeft", "SmallBeltRight" }
     chr:wear(newBelt())
@@ -157,7 +157,7 @@ test("a save from before the mod gets Back 2 as key 2, and its items keep their 
     eq(slotTypes(hotbar), "Back,ATWOB_Back2,SmallBeltLeft,SmallBeltRight", "slots")
     eq(table.concat(chr.modData.hotbar, ","), "Back,ATWOB_Back2,SmallBeltLeft,SmallBeltRight", "saved slots")
     eq(hotbar.attachedItems[1], saved[1][1], "shotgun on key 1")
-    eq(hotbar.attachedItems[2], nil, "Back 2 empty")
+    eq(hotbar.attachedItems[2], nil, "Back Extra empty")
     eq(hotbar.attachedItems[3], saved[2][1], "hammer on key 3")
     eq(hotbar.attachedItems[4], saved[3][1], "screwdriver on key 4")
     checkModel(hotbar)
@@ -176,7 +176,7 @@ test("a save with the mod loads back the same", function()
     hotbar = newHotbar(chr)
     hotbar:update()
     eq(slotTypes(hotbar), "Back,ATWOB_Back2,SmallBeltLeft,SmallBeltRight", "slots")
-    eq(hotbar.attachedItems[BACK2], crowbarItem, "crowbar on Back 2")
+    eq(hotbar.attachedItems[BACK2], crowbarItem, "crowbar on Back Extra")
     eq(hotbar.attachedItems[3], hammer, "hammer on key 3")
     eq(crowbarItem:getAttachedToModel(), "ATWOB Blade On Back", "crowbar location")
     checkModel(hotbar)
@@ -196,12 +196,12 @@ test("items go back to their own slots when another mod mixed up the slot number
     hotbar:reloadIcons()
     hotbar:refresh()
     hotbar:update()
-    eq(hotbar.attachedItems[BACK2], crowbarItem, "crowbar on Back 2")
+    eq(hotbar.attachedItems[BACK2], crowbarItem, "crowbar on Back Extra")
     eq(hotbar.attachedItems[3], hammer, "hammer on the left belt")
     checkModel(hotbar)
 end)
 
-test("the model a character is drawn with gets the Back 2 attachments, even one set after boot", function()
+test("the model a character is drawn with gets the Back Extra attachments, even one set after boot", function()
     local chr, hotbar = newPlayer()
     chr.modelScript = copyModelScript("TombBody.FemaleBody", getModelScript("Base.FemaleBody"))
     hotbar:update()
@@ -217,7 +217,7 @@ local function requireStrength(level)
     SandboxVars.PZAttachTwoWeaponsOnBack.RequiredStrength = level
 end
 
-test("with a Strength requirement, Back 2 shows up at that level", function()
+test("with a Strength requirement, Back Extra shows up at that level", function()
     requireStrength(5)
     local chr = newCharacter()
     chr.levels.Strength = 4
@@ -239,7 +239,7 @@ test("with a Strength requirement, Back 2 shows up at that level", function()
     requireStrength(0)
 end)
 
-test("when Strength drops below the requirement, Back 2 goes and its item comes off", function()
+test("when Strength drops below the requirement, Back Extra goes and its item comes off", function()
     requireStrength(5)
     local chr = newCharacter()
     chr.levels.Strength = 5
@@ -264,7 +264,7 @@ test("when Strength drops below the requirement, Back 2 goes and its item comes 
     requireStrength(0)
 end)
 
-test("Back 2 comes back when Strength is trained back up to the requirement", function()
+test("Back Extra comes back when Strength is trained back up to the requirement", function()
     requireStrength(5)
     local chr = newCharacter()
     chr.levels.Strength = 5
@@ -279,7 +279,7 @@ test("Back 2 comes back when Strength is trained back up to the requirement", fu
     hotbar:update()
     eq(slotTypes(hotbar), "Back,ATWOB_Back2", "trained back up")
     attach(hotbar, crowbarItem, BACK2)
-    eq(hotbar.attachedItems[BACK2], crowbarItem, "crowbar goes on Back 2 again")
+    eq(hotbar.attachedItems[BACK2], crowbarItem, "crowbar goes on Back Extra again")
     checkModel(hotbar)
     requireStrength(0)
 end)
@@ -298,7 +298,7 @@ test("the slot does not change during a timed action", function()
     requireStrength(0)
 end)
 
-test("a character saved with Back 2 loads without it when below the requirement", function()
+test("a character saved with Back Extra loads without it when below the requirement", function()
     requireStrength(5)
     local chr = newCharacter()
     chr.levels.Strength = 2
@@ -323,6 +323,43 @@ test("a character saved with Back 2 loads without it when below the requirement"
     eq(hotbar.attachedItems[3], saved[3][1], "screwdriver on key 3")
     checkModel(hotbar)
     requireStrength(0)
+end)
+
+-- A gun from the hotbar is in the hands, like during a reload.
+local function inHands(slotIndex)
+    local chr, hotbar = newPlayer()
+    local gun = shotgun(chr)
+    attach(hotbar, gun, slotIndex)
+    chr.hands = gun
+    hotbar:update()
+    eq(chr:getAttachedItems():getLocation(gun), nil, "gun in the hands before the reload")
+    ISTimedActionQueue.queues[chr] = { queue = { {} } }
+    return chr, hotbar, gun
+end
+
+test("a gun in the hands is not on the back too when worn items change during a reload", function()
+    for _, slotIndex in ipairs({ BACK, BACK2 }) do
+        local chr, hotbar, gun = inHands(slotIndex)
+        chr:wear(newItem(nil, { name = "Hat" }))
+        clothingUpdated(hotbar)
+        eq(chr:getAttachedItems():getLocation(gun), nil, "gun on the back during the reload, key " .. slotIndex)
+        eq(hotbar.attachedItems[slotIndex], gun, "gun still on key " .. slotIndex)
+        -- The reload is done and the gun is put away.
+        ISTimedActionQueue.queues[chr] = nil
+        chr.hands = nil
+        hotbar:update()
+        checkModel(hotbar)
+    end
+end)
+
+test("a gun being put on the back stays there when worn items change", function()
+    local chr, hotbar, gun = inHands(BACK2)
+    -- The vanilla unequip action puts it on the back before it leaves the hands.
+    chr:setAttachedItem(gun:getAttachedToModel(), gun)
+    chr:wear(newItem(nil, { name = "Hat" }))
+    clothingUpdated(hotbar)
+    eq(chr:getAttachedItems():getLocation(gun), "ATWOB Rifle On Back", "gun on the back")
+    ISTimedActionQueue.queues[chr] = nil
 end)
 
 finish("ATWOB hotbar")

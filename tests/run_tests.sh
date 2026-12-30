@@ -19,5 +19,6 @@ cd "$PZ_DIR"
     "$ROOT/tests/test_shared.lua" \
     "$ROOT/tests/test_hotbar.lua" \
     "$ROOT/tests/test_compat.lua" \
+    "$ROOT/tests/test_compat_replaced.lua" \
     "$ROOT/tests/test_compat_sling.lua" \
     "$ROOT/tests/test_compat_sling_first.lua"

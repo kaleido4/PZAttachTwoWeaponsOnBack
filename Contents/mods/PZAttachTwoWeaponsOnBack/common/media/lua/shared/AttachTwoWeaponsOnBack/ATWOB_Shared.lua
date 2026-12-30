@@ -1,7 +1,7 @@
 --[[
-    Second Back Slot: the attached locations for the second back slot.
+    Carry 2 weapons on back: the attached locations for the Back Extra slot.
 
-    A character holds one item per attached location, so the second back slot
+    A character holds one item per attached location, so the Back Extra slot
     cannot reuse the vanilla ones: its item would knock the first one off the
     model. The server checks locations too (an attached item it does not know
     fails with "no such location"), so they are made here, for both sides.
@@ -164,13 +164,13 @@ function ATWOB.addMirrors(script)
                 added = added + 1
             elseif source:getBone() then
                 -- The slot still works on the vanilla attachment, its item just overlaps the first one.
-                print("Second Back Slot: could not add the model attachment " .. id .. ", using " .. attachment)
+                print("Carry 2 weapons on back: could not add the model attachment " .. id .. ", using " .. attachment)
                 group:getOrCreateLocation(ATWOB.mirrorLocation(locationOf[attachment])):setAttachmentName(attachment)
             end
         end
     end
     if added > 0 and not VANILLA_BODIES[script:getFullType()] then
-        print("Second Back Slot: added the Back 2 attachments to the " .. (isBody and "body" or "item")
+        print("Carry 2 weapons on back: added the Back Extra attachments to the " .. (isBody and "body" or "item")
             .. " model " .. script:getFullType())
     end
     return added
@@ -179,7 +179,7 @@ end
 -- Adds the mirrored attachments to every model with the vanilla back
 -- attachments, and returns how many it added. Those are the vanilla bodies, the
 -- ones a body mod draws characters with instead (HumanVisual's
--- forceModelScript), and item models placed by them. Without them, a Back 2
+-- forceModelScript), and item models placed by them. Without them, a Back Extra
 -- item has no attachment on the body and is drawn at the model's root, between
 -- the legs, or misses its own placement. Only clients draw the models, so a
 -- server skips this.

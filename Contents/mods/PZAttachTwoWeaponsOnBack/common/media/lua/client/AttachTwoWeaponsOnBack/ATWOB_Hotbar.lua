@@ -1,42 +1,36 @@
 --[[
-    Second Back Slot: a second back slot on the hotbar.
+    Carry 2 weapons on back: the "Back Extra" slot on the hotbar.
 
-    The slot ("Back 2") takes the same items as the vanilla back slot and puts
-    them on the mirrored locations from ATWOB_Shared.lua. ISHotbar is wrapped,
-    not copied, so other hotbar mods keep working:
-      * haveThisSlot: refresh() drops every slot that is not the back slot or
-        one a worn item provides. Ours stays, like the back slot.
-      * loadPosition: adds the slot after the back slot (key 2) on a new
-        character, and to saves made without the mod. With a Strength
-        requirement (sandbox), the slot only shows up from that level.
-      * update: adds or takes away the slot as soon as Strength crosses the
-        requirement while playing, and makes sure the model the character is
-        drawn with has the Back 2 attachments.
-      * refresh (wrapped at boot, after other mods): puts items back on their
-        own slots when another hotbar mod mixed up the slot numbers.
-      * attachItem / canBeAttached: with a bag on, vanilla moves back items
-        beside it, but only for slots named "Back". Ours does the same with the
-        mirrored "with Bag" locations. attachItem is wrapped at boot, after
-        other mods, like the attach action: while an item goes on our slot,
-        other mods do not see the bag list, so they cannot move it again.
+    It takes the same items as the vanilla back slot and puts them on the
+    mirrored locations from ATWOB_Shared.lua, on the left of the back.
+
+    ISHotbar and the attach action are hooked, not copied: every function in
+    the tables below gets the function it hooks as its first argument. They all
+    go in at OnGameBoot, once every mod has loaded, so a mod that replaces one
+    of those functions cannot drop the slot, whatever the mod list's order.
 --]]
 
 require "Hotbar/ISHotbar"
 require "Hotbar/ISHotbarAttachDefinition"
 require "TimedActions/ISAttachItemHotbar"
 
+-- Saved on characters and items: changing it would empty the slot in every save.
 ATWOB.SLOT_TYPE = "ATWOB_Back2"
 
 -- Not named "Back": vanilla would then put its items on the vanilla bag
--- locations, where the first back slot's items go.
+-- locations, where the back slot's items go.
 local slotDef = {
     type = ATWOB.SLOT_TYPE,
-    name = "Back 2",
+    name = "Back Extra",
     animset = "back",
     attachments = {},
 }
 table.insert(ISHotbarAttachDefinition, slotDef)
 ATWOB.slotDef = slotDef
+
+local function isOurs(def)
+    return def ~= nil and def.type == ATWOB.SLOT_TYPE
+end
 
 -- Takes every item type the vanilla back slot takes (other mods can add some),
 -- as long as its location has a mirror.
@@ -55,7 +49,6 @@ function ATWOB.syncSlotDef()
 end
 
 ATWOB.syncSlotDef()
-Events.OnGameBoot.Add(ATWOB.syncSlotDef)
 
 -- Where an item goes on our slot: with a bag on, the mirror of the vanilla bag
 -- location, or "null" when it cannot be on the back with a bag (guitars).
@@ -71,66 +64,73 @@ function ATWOB.getLocation(hotbar, item, location)
 end
 
 -- Sandbox: the Strength level needed for our slot. 0 (the default): everyone has it.
-function ATWOB.getRequiredStrength()
-    local vars = SandboxVars and SandboxVars.PZAttachTwoWeaponsOnBack
-    return vars and vars.RequiredStrength or 0
-end
-
 function ATWOB.isUnlocked(chr)
-    return chr:getPerkLevel(Perks.Strength) >= ATWOB.getRequiredStrength()
+    local vars = SandboxVars and SandboxVars.PZAttachTwoWeaponsOnBack
+    return chr:getPerkLevel(Perks.Strength) >= (vars and vars.RequiredStrength or 0)
 end
 
-local function orderedSlots(hotbar)
-    local indices = {}
+---------------------------------------------------------------------------
+-- The slot and its items
+---------------------------------------------------------------------------
+
+-- Numbers the slots from 1 again, with ours right after the back slot (key 2)
+-- or without it. The slots after it move by one.
+local function layOutSlots(hotbar, withOurs)
+    local order = {}
     for index in pairs(hotbar.availableSlot) do
-        table.insert(indices, index)
+        table.insert(order, index)
     end
-    table.sort(indices)
-    local slots = {}
-    for _, index in ipairs(indices) do
-        table.insert(slots, hotbar.availableSlot[index])
-    end
-    return slots
-end
-
--- Puts our slot right after the back slot, so it is key 2 on a new character.
--- In a save from before the mod, the slots after it move up one.
-function ATWOB.insertSlot(hotbar)
-    local ours = { slotType = slotDef.type, name = slotDef.name, def = slotDef }
-    local slots = {}
-    for _, slot in ipairs(orderedSlots(hotbar)) do
-        table.insert(slots, slot)
-        if ours and slot.slotType == "Back" then
-            table.insert(slots, ours)
-            ours = nil
-        end
-    end
-    if ours then
-        table.insert(slots, ours)
-    end
-    hotbar.availableSlot = slots
-end
-
--- Takes our slot away; its item comes off the back and stays in the inventory.
-function ATWOB.removeSlot(hotbar)
-    local slots = {}
-    for _, slot in ipairs(orderedSlots(hotbar)) do
+    table.sort(order)
+    local slots, place = {}, nil
+    for _, index in ipairs(order) do
+        local slot = hotbar.availableSlot[index]
         if slot.slotType ~= ATWOB.SLOT_TYPE then
             table.insert(slots, slot)
+            place = place or (slot.slotType == "Back" and #slots + 1)
         end
     end
+    if withOurs then
+        table.insert(slots, place or #slots + 1, { slotType = slotDef.type, name = slotDef.name, def = slotDef })
+    end
     hotbar.availableSlot = slots
+end
+
+-- Changes an item's place on the hotbar, for the other players too.
+local function setPlace(hotbar, item, index, slotType, location)
+    item:setAttachedSlot(index)
+    item:setAttachedSlotType(slotType)
+    item:setAttachedToModel(location)
+    if isClient() then
+        syncItemFields(hotbar.chr, item)
+    end
+end
+
+-- An item saves the number of its slot and the slot's type. Once slots moved,
+-- the number is wrong and the type still right, so it gives the number back.
+local function renumberItems(hotbar)
+    local numberOf = {}
+    for index, slot in pairs(hotbar.availableSlot) do
+        numberOf[slot.slotType] = index
+    end
+    local items = hotbar.chr:getInventory():getItems()
+    for i = 0, items:size() - 1 do
+        local item = items:get(i)
+        local slotType, number = item:getAttachedSlotType(), item:getAttachedSlot()
+        local slot, index = hotbar.availableSlot[number], slotType and numberOf[slotType]
+        if index and number > -1 and not (slot and slot.slotType == slotType) then
+            setPlace(hotbar, item, index, slotType, item:getAttachedToModel())
+        end
+    end
+end
+
+-- Our item comes off the back and stays in the inventory.
+local function takeItemOff(hotbar)
     local items = hotbar.chr:getInventory():getItems()
     for i = 0, items:size() - 1 do
         local item = items:get(i)
         if item:getAttachedSlotType() == ATWOB.SLOT_TYPE then
             hotbar.chr:removeAttachedItem(item)
-            item:setAttachedSlot(-1)
-            item:setAttachedSlotType(nil)
-            item:setAttachedToModel(nil)
-            if isClient() then
-                syncItemFields(hotbar.chr, item)
-            end
+            setPlace(hotbar, item, -1, nil, nil)
         end
     end
     -- The inventory window lists the item with the equipped ones until it is
@@ -139,67 +139,37 @@ function ATWOB.removeSlot(hotbar)
 end
 
 -- Adds or takes away our slot to match the Strength requirement. Returns
--- whether it did; the other slots' items then need fixAttachedSlots.
-function ATWOB.updateSlot(hotbar)
+-- whether it did.
+local function followStrength(hotbar)
     local unlocked = ATWOB.isUnlocked(hotbar.chr)
-    if unlocked == hotbar:haveThisSlot(ATWOB.SLOT_TYPE) then
+    if unlocked == (hotbar:getThisSlotIndex(ATWOB.SLOT_TYPE) ~= nil) then
         return false
     end
-    if unlocked then
-        ATWOB.insertSlot(hotbar)
-    else
-        ATWOB.removeSlot(hotbar)
+    if not unlocked then
+        takeItemOff(hotbar)
     end
+    layOutSlots(hotbar, unlocked)
+    renumberItems(hotbar)
     return true
 end
 
--- An item saves both its slot index and its slot type. When slots moved, the
--- index is matched to the type again, like refresh() does when worn items move
--- slots while playing.
-function ATWOB.fixAttachedSlots(hotbar)
-    local items = hotbar.chr:getInventory():getItems()
-    for i = 0, items:size() - 1 do
-        local item = items:get(i)
-        local index = item:getAttachedSlot()
-        local slotType = item:getAttachedSlotType()
+-- Whether an item is on a slot of another type than the one it saved.
+local function isMixedUp(hotbar)
+    for index, item in pairs(hotbar.attachedItems) do
         local slot = hotbar.availableSlot[index]
-        if index > -1 and slotType and not (slot and slot.slotType == slotType) then
-            local newIndex = hotbar:getThisSlotIndex(slotType)
-            if newIndex then
-                item:setAttachedSlot(newIndex)
-                if isClient() then
-                    syncItemFields(hotbar.chr, item)
-                end
-            end
+        local slotType = item:getAttachedSlotType()
+        if slotType and not (slot and slot.slotType == slotType) then
+            return true
         end
     end
+    return false
 end
 
-local function isOurSlot(def)
-    return def ~= nil and def.type == ATWOB.SLOT_TYPE
-end
-
-local original_haveThisSlot = ISHotbar.haveThisSlot
-function ISHotbar:haveThisSlot(slotType, list)
-    -- Only refresh() passes a list: the slots to keep.
-    if slotType == ATWOB.SLOT_TYPE and list and list ~= self.availableSlot then
-        return true
-    end
-    return original_haveThisSlot(self, slotType, list)
-end
-
-local original_loadPosition = ISHotbar.loadPosition
-function ISHotbar:loadPosition()
-    original_loadPosition(self)
-    ATWOB.updateSlot(self)
-    ATWOB.fixAttachedSlots(self)
-end
-
--- The model the character is drawn with needs the Back 2 attachments: a body
+-- The model the character is drawn with needs the mirrored attachments: a body
 -- mod can draw characters with its own model (HumanVisual:setForceModelScript),
 -- and scripts can be loaded again after boot. Each model is checked once.
 local checkedModels = {}
-function ATWOB.checkModel(chr)
+local function checkModel(chr)
     local visual = chr.getHumanVisual and chr:getHumanVisual()
     local script = visual and visual:getModelScript()
     if script and not checkedModels[script] then
@@ -210,55 +180,11 @@ function ATWOB.checkModel(chr)
     end
 end
 
--- Strength, and the sandbox option, can change while playing: the slot follows
--- on the next frame, where vanilla also drops hotbar items that no longer fit.
--- Not during a timed action, which may be about to use a slot index.
-local original_update = ISHotbar.update
-function ISHotbar:update()
-    ATWOB.checkModel(self.chr)
-    local queue = ISTimedActionQueue.queues[self.chr]
-    if not (queue and #queue.queue > 0) and ATWOB.updateSlot(self) then
-        ATWOB.fixAttachedSlots(self)
-        self:reloadIcons()
-        self:savePosition()
-    end
-    return original_update(self)
-end
-
--- Another hotbar mod can move slots and leave items on the wrong slot number:
--- vanilla's update then drops every item whose slot cannot hold it. Reorder The
--- Hotbar does it whenever worn items change, since it only expects "Back" to
--- stay: it moves Back 2 to the end, then sorts the slots back before matching
--- the items to them again by their old numbers. The slot type an item saved is
--- still right, so the items are matched to their slots by type again.
-function ATWOB.healSlots(hotbar)
-    local mixedUp = false
-    for index, item in pairs(hotbar.attachedItems) do
-        local slotType = item:getAttachedSlotType()
-        local slot = hotbar.availableSlot[index]
-        if slotType and not (slot and slot.slotType == slotType) then
-            mixedUp = true
-        end
-    end
-    if not mixedUp then
-        return false
-    end
-    ATWOB.fixAttachedSlots(hotbar)
-    hotbar:reloadIcons()
-    if ReorderTheHotbar_Mod then
-        -- It also keeps each slot's item on the slot, for dragging slots around.
-        for index, slot in pairs(hotbar.availableSlot) do
-            slot.item = hotbar.attachedItems[index]
-        end
-    end
-    return true
-end
-
 -- Our slot already put its item beside the bag (ATWOB.getLocation). Some mods
 -- move every item whose location has " Back" in its name beside the bag, not
 -- only on the slot named "Back" like vanilla: Alice's Weapon Sling then puts it
--- on the vanilla bag location, on the first back slot's side. While an item goes
--- on our slot, they see an empty bag list; vanilla does not read it for our slot.
+-- on the vanilla bag location, on the back slot's side. While an item goes on
+-- our slot, they see an empty bag list; vanilla does not read it for our slot.
 local function withoutBagList(hotbar, fn, ...)
     local replacements = hotbar.replacements
     local empty = {}
@@ -274,53 +200,121 @@ local function withoutBagList(hotbar, fn, ...)
     return result
 end
 
-local function installAttachItem()
-    local original_attachItem = ISHotbar.attachItem
-    function ISHotbar:attachItem(item, slot, slotIndex, slotDef, doAnim)
-        if not isOurSlot(slotDef) then
-            return original_attachItem(self, item, slot, slotIndex, slotDef, doAnim)
-        end
-        slot = ATWOB.getLocation(self, item, slot)
-        -- Vanilla only checks for "null" without the animation.
-        if doAnim and slot == "null" then
-            return
-        end
-        return withoutBagList(self, original_attachItem, self, item, slot, slotIndex, slotDef, doAnim)
-    end
+---------------------------------------------------------------------------
+-- Hooks
+---------------------------------------------------------------------------
 
-    -- The action attaches the item when it is done; a mod can look for the bag there too.
-    for _, name in ipairs({ "complete", "perform" }) do
-        local original = ISAttachItemHotbar[name]
-        if original then
-            ISAttachItemHotbar[name] = function(self, ...)
-                if self.hotbar and isOurSlot(self.slotDef) then
-                    return withoutBagList(self.hotbar, original, self, ...)
-                end
-                return original(self, ...)
+local hotbarHooks = {}
+
+-- A new character gets our slot, and so does a save from before the mod.
+function hotbarHooks.loadPosition(vanilla, hotbar)
+    vanilla(hotbar)
+    if not followStrength(hotbar) then
+        renumberItems(hotbar)
+    end
+end
+
+-- Strength, and the sandbox option, can change while playing: the slot follows
+-- on the next frame. Not during a timed action, which may be about to use a
+-- slot number.
+function hotbarHooks.update(vanilla, hotbar)
+    checkModel(hotbar.chr)
+    local actions = ISTimedActionQueue.queues[hotbar.chr]
+    if not (actions and #actions.queue > 0) and followStrength(hotbar) then
+        hotbar:reloadIcons()
+        hotbar:savePosition()
+    end
+    return vanilla(hotbar)
+end
+
+-- refresh() drops every slot that is neither the back slot nor in its list of
+-- the ones worn items provide. It is the only caller that passes a list.
+function hotbarHooks.haveThisSlot(vanilla, hotbar, slotType, provided)
+    local isRefresh = provided ~= nil and provided ~= hotbar.availableSlot
+    return isRefresh and slotType == ATWOB.SLOT_TYPE or vanilla(hotbar, slotType, provided)
+end
+
+function hotbarHooks.refresh(vanilla, hotbar)
+    local chr = hotbar.chr
+    -- When worn items changed, refresh() puts every hotbar item on the back
+    -- again, also one in the hands. Vanilla's update() takes that one off, but
+    -- not before the running actions are done: during a reload, the gun was in
+    -- the hands and on the back. One that is already on the back is being put
+    -- away, and stays there.
+    local inHands = {}
+    for _, item in pairs(hotbar.attachedItems) do
+        if chr:isEquipped(item) and not chr:getAttachedItems():getLocation(item) then
+            table.insert(inHands, item)
+        end
+    end
+    vanilla(hotbar)
+    for _, item in ipairs(inHands) do
+        chr:removeAttachedItem(item)
+    end
+    -- Another hotbar mod can move slots and leave items on the wrong number, and
+    -- update() then drops every item whose slot cannot hold it. Reorder The
+    -- Hotbar does it whenever worn items change: it only expects "Back" to stay,
+    -- moves ours to the end, then sorts the slots back before matching the items
+    -- to them by their old numbers.
+    if isMixedUp(hotbar) then
+        renumberItems(hotbar)
+        hotbar:reloadIcons()
+        if ReorderTheHotbar_Mod then
+            -- It also keeps each slot's item on the slot, for dragging slots around.
+            for index, slot in pairs(hotbar.availableSlot) do
+                slot.item = hotbar.attachedItems[index]
             end
         end
     end
 end
 
--- At boot, once every mod has replaced or wrapped refresh, attachItem and the
--- attach action, so these run after them all.
-Events.OnGameBoot.Add(function()
-    if ATWOB.healInstalled then
-        return
-    end
-    ATWOB.healInstalled = true
-    local original_refresh = ISHotbar.refresh
-    function ISHotbar:refresh()
-        original_refresh(self)
-        ATWOB.healSlots(self)
-    end
-    installAttachItem()
-end)
-
-local original_canBeAttached = ISHotbar.canBeAttached
-function ISHotbar:canBeAttached(slot, item)
-    if slot and isOurSlot(slot.def) and ATWOB.getLocation(self, item, nil) == "null" then
+function hotbarHooks.canBeAttached(vanilla, hotbar, slot, item)
+    if slot and isOurs(slot.def) and ATWOB.getLocation(hotbar, item, nil) == "null" then
         return false
     end
-    return original_canBeAttached(self, slot, item)
+    return vanilla(hotbar, slot, item)
 end
+
+-- With a bag on, vanilla moves back items beside it, but only for slots named
+-- "Back". Ours does the same with the mirrored "with Bag" locations.
+function hotbarHooks.attachItem(vanilla, hotbar, item, location, index, def, doAnim)
+    if not isOurs(def) then
+        return vanilla(hotbar, item, location, index, def, doAnim)
+    end
+    location = ATWOB.getLocation(hotbar, item, location)
+    -- Vanilla only checks for "null" without the animation.
+    if doAnim and location == "null" then
+        return
+    end
+    return withoutBagList(hotbar, vanilla, hotbar, item, location, index, def, doAnim)
+end
+
+-- The action attaches the item when it is done; a mod can look for the bag there too.
+local function finishAttaching(vanilla, action, ...)
+    if action.hotbar and isOurs(action.slotDef) then
+        return withoutBagList(action.hotbar, vanilla, action, ...)
+    end
+    return vanilla(action, ...)
+end
+
+local attachActionHooks = { complete = finishAttaching, perform = finishAttaching }
+
+local function install(class, hooks)
+    for name, hook in pairs(hooks) do
+        local vanilla = class[name]
+        if vanilla then
+            class[name] = function(...)
+                return hook(vanilla, ...)
+            end
+        end
+    end
+end
+
+Events.OnGameBoot.Add(function()
+    ATWOB.syncSlotDef()
+    if not ATWOB.hooksInstalled then
+        ATWOB.hooksInstalled = true
+        install(ISHotbar, hotbarHooks)
+        install(ISAttachItemHotbar, attachActionHooks)
+    end
+end)

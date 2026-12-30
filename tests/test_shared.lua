@@ -78,7 +78,7 @@ test("the angles of a rotation give the same rotation back", function()
     end
 end)
 
-test("for any rotation, Back 2 mirrors the length and keeps every direction as far out of the back", function()
+test("for any rotation, Back Extra mirrors the length and keeps every direction as far out of the back", function()
     local cases = {}
     for _, a in ipairs({ 0, 90, -90, 180, 45 }) do
         for _, b in ipairs({ 0, 90, -90, 89.999, -89.999, 45 }) do
@@ -122,7 +122,7 @@ local function mirrored(v)
     return { v[1], -v[2], v[3] }
 end
 
-test("an item on Back 2 has its length mirrored, and every part of it as far out of the back", function()
+test("an item on Back Extra has its length mirrored, and every part of it as far out of the back", function()
     for _, body in ipairs(BODIES) do
         local script = getModelScript(body)
         for _, attachment in pairs(ATWOB.BACK_LOCATIONS) do
@@ -139,7 +139,7 @@ test("an item on Back 2 has its length mirrored, and every part of it as far out
     end
 end)
 
-test("a rifle on Back 2 goes over the other shoulder", function()
+test("a rifle on Back Extra goes over the other shoulder", function()
     -- MaleBody rifle_back: offset 0.008 -0.102 0.061, rotate -49 11 0: along the
     -- back from the right side down to the left (Y points to the left).
     local source = axes(getModelScript("Base.MaleBody"):getAttachmentById("rifle_back"))[2]
@@ -151,7 +151,7 @@ test("a rifle on Back 2 goes over the other shoulder", function()
     eq(mirror:getBone(), "Bip01_BackPack", "bone")
 end)
 
-test("with a bag on, a crowbar on Back 2 hangs down like the one on Back", function()
+test("with a bag on, a crowbar on Back Extra hangs down like the one on Back", function()
     -- The bug seen in game: it pointed up from the bag instead.
     for _, body in ipairs(BODIES) do
         local script = getModelScript(body)
@@ -166,7 +166,7 @@ test("adding them again adds nothing", function()
     eq(ATWOB.addModelAttachments(), 0, "added")
 end)
 
-test("a body mod's own model gets the Back 2 attachments too, mirrored from its own", function()
+test("a body mod's own model gets the Back Extra attachments too, mirrored from its own", function()
     -- Like a body mod drawing characters with its own model (setForceModelScript),
     -- which carries the vanilla back attachments, moved to fit its mesh.
     local body = copyModelScript("TombBody.MaleBody", getModelScript("Base.MaleBody"), 0.01)
@@ -217,7 +217,7 @@ local function at(A, v)
     return { p[1] + A.t[1], p[2] + A.t[2], p[3] + A.t[3] }
 end
 
-test("the forged frying pan gets a Back 2 version of its own placement, with no bone", function()
+test("the forged frying pan gets a Back Extra version of its own placement, with no bone", function()
     local pan = loadModels("media/scripts/generated/models_weapons.txt")
     for _, script in ipairs(pan) do
         if script:getFullType() == "Base.FryingPanForged" then pan = script end
@@ -231,7 +231,7 @@ test("the forged frying pan gets a Back 2 version of its own placement, with no 
     eq(group:getLocation("ATWOB Pan On Back"):getAttachmentName(), "atwob_fryingpan_back", "location still on its own attachment")
 end)
 
-test("an item with its own placement has every part of it as far out of the back on Back 2", function()
+test("an item with its own placement has every part of it as far out of the back on Back Extra", function()
     -- A placement like a weapon mod's (the pan's is only a turn about Y).
     local item = newModelScript("SomeMod.Rifle")
     local own = item:addAttachment(ModelAttachment.new("rifle_back"))

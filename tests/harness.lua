@@ -400,8 +400,9 @@ function newCharacter()
     function chr:getPlayerNum() return 0 end
     function chr:getVehicle() return nil end
     function chr:isHandItem() return false end
-    function chr:isEquipped() return false end
-    function chr:getPrimaryHandItem() return nil end
+    -- What a test puts in the hands (chr.hands).
+    function chr:isEquipped(item) return self.hands ~= nil and item == self.hands end
+    function chr:getPrimaryHandItem() return self.hands end
     function chr:getSecondaryHandItem() return nil end
     function chr:isTimedActionInstant() return false end
     function chr:SetVariable() end
@@ -441,12 +442,20 @@ function newCharacter()
         group:checkValid(location)
         return self.attached[location]
     end
+    function chr:getAttachedItems()
+        local attachedItems = self.attached
+        return {
+            getLocation = function(_, item)
+                for location, attached in pairs(attachedItems) do
+                    if attached == item then return location end
+                end
+                return nil
+            end,
+        }
+    end
     function chr:removeAttachedItem(item)
-        local found
-        for location, attached in pairs(self.attached) do
-            if attached == item then found = location end
-        end
-        if found then self.attached[found] = nil end
+        local location = self:getAttachedItems():getLocation(item)
+        if location then self.attached[location] = nil end
     end
     return chr
 end

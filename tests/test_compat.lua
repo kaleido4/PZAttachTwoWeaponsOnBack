@@ -22,7 +22,7 @@ else
     dofile(REORDER_THE_HOTBAR)
     fire("OnGameBoot")
 
-    -- A character with a belt, the bolt cutters on Back 2 and a hammer on the left belt.
+    -- A character with a belt, the bolt cutters on Back Extra and a hammer on the left belt.
     local function setUp()
         local chr = newCharacter()
         chr:wear(newBelt())
@@ -42,9 +42,9 @@ else
         clothingUpdated(hotbar)
         hotbar:update()
         eq(slotTypes(hotbar), "Back,ATWOB_Back2,SmallBeltLeft,SmallBeltRight", "slots")
-        eq(hotbar.attachedItems[2], bolt, "bolt cutters on Back 2")
+        eq(hotbar.attachedItems[2], bolt, "bolt cutters on Back Extra")
         eq(hotbar.attachedItems[3], hammer, "hammer on the left belt")
-        eq(hotbar.availableSlot[2].item, bolt, "its own record of Back 2's item")
+        eq(hotbar.availableSlot[2].item, bolt, "its own record of Back Extra's item")
         checkModel(hotbar)
     end)
 
@@ -56,7 +56,7 @@ else
         hotbar = newHotbar(chr)
         hotbar:update()
         hotbar:update()
-        eq(hotbar.attachedItems[hotbar:getThisSlotIndex("ATWOB_Back2")], bolt, "bolt cutters on Back 2")
+        eq(hotbar.attachedItems[hotbar:getThisSlotIndex("ATWOB_Back2")], bolt, "bolt cutters on Back Extra")
         eq(hotbar.attachedItems[hotbar:getThisSlotIndex("SmallBeltLeft")], hammer, "hammer on the left belt")
         checkModel(hotbar)
     end)

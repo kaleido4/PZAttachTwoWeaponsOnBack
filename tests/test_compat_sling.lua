@@ -1,7 +1,7 @@
 -- Alice's Weapon Sling (workshop 3775549570), loaded from the Steam Workshop
 -- folder when it is installed. It replaces ISHotbar:attachItem and the attach
 -- action, and moves every item whose location has " Back" in its name beside a
--- worn bag, which would put Back 2's items on the vanilla bag locations.
+-- worn bag, which would put Back Extra's items on the vanilla bag locations.
 -- Mods load in the mod list's order, shared files first, then client files:
 -- SLING_FIRST (test_compat_sling_first.lua) puts it above this mod in the list.
 -- Only its hotbar files are loaded, not the ones for its weapon parts.
@@ -64,26 +64,26 @@ local function attachWithAnim(hotbar, item, slotIndex)
     end
 end
 
-test("with a bag on, the Back 2 item goes on the mirrored bag location when loading", function()
+test("with a bag on, the Back Extra item goes on the mirrored bag location when loading", function()
     local chr, hotbar, shotgun, crowbar = newPlayer(newBackpack())
     attach(hotbar, shotgun, BACK)
     attach(hotbar, crowbar, BACK2)
     eq(shotgun:getAttachedToModel(), "Rifle On Back with Bag", "shotgun on Back")
-    eq(crowbar:getAttachedToModel(), "ATWOB Big Blade On Back with Bag", "crowbar on Back 2")
+    eq(crowbar:getAttachedToModel(), "ATWOB Big Blade On Back with Bag", "crowbar on Back Extra")
     checkModel(hotbar)
 end)
 
-test("with a bag on, the Back 2 item goes on the mirrored bag location with the hotbar key", function()
+test("with a bag on, the Back Extra item goes on the mirrored bag location with the hotbar key", function()
     local chr, hotbar, shotgun, crowbar = newPlayer(newBackpack())
     attachWithAnim(hotbar, shotgun, BACK)
     attachWithAnim(hotbar, crowbar, BACK2)
     eq(shotgun:getAttachedToModel(), "Rifle On Back with Bag", "shotgun on Back")
-    eq(crowbar:getAttachedToModel(), "ATWOB Big Blade On Back with Bag", "crowbar on Back 2")
+    eq(crowbar:getAttachedToModel(), "ATWOB Big Blade On Back with Bag", "crowbar on Back Extra")
     eq(hotbar.attachedItems[BACK2], crowbar, "crowbar in the slot")
     checkModel(hotbar)
 end)
 
-test("the bag list is back after attaching to Back 2", function()
+test("the bag list is back after attaching to Back Extra", function()
     local chr, hotbar, shotgun, crowbar = newPlayer(newBackpack())
     attachWithAnim(hotbar, crowbar, BACK2)
     eq(hotbar.replacements.Rifle, "Rifle On Back with Bag", "bag list")
@@ -91,12 +91,12 @@ test("the bag list is back after attaching to Back 2", function()
     eq(shotgun:getAttachedToModel(), "Rifle On Back with Bag", "shotgun on Back after it")
 end)
 
-test("without a bag, Back 2 is mirrored", function()
+test("without a bag, Back Extra is mirrored", function()
     local chr, hotbar, shotgun, crowbar = newPlayer()
     attachWithAnim(hotbar, shotgun, BACK)
     attachWithAnim(hotbar, crowbar, BACK2)
     eq(shotgun:getAttachedToModel(), "Rifle On Back", "shotgun on Back")
-    eq(crowbar:getAttachedToModel(), "ATWOB Blade On Back", "crowbar on Back 2")
+    eq(crowbar:getAttachedToModel(), "ATWOB Blade On Back", "crowbar on Back Extra")
     checkModel(hotbar)
 end)
 
